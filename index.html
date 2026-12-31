@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Life Tracker — Bright Cloud Edition</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    body { background: #F6F9FC; color: #0F172A; font-family: ui-sans-serif, system-ui, -apple-system, "Noto Sans Thai", sans-serif; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <div class="flex flex-col md:flex-row min-h-screen">
+    <!-- Sidebar -->
+    <aside class="w-full md:w-64 bg-white border-b md:border-b-0 md:border-r border-slate-200 p-4 flex md:flex-col justify-between gap-3 shrink-0">
+      <div>
+        <div class="flex items-center justify-between px-1 py-1">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-500 to-emerald-400 flex items-center justify-center text-white font-bold shadow-sm">LT</div>
+            <div>
+              <div class="font-bold text-slate-900 leading-tight">Life Tracker</div>
+              <div id="syncBadge" class="text-[11px] text-slate-500">Local Mode</div>
+            </div>
+          </div>
+          <button id="btnSettingsMobile" class="md:hidden p-2 rounded-xl hover:bg-slate-100 text-slate-600" title="ตั้งค่า">⚙️</button>
+        </div>
+        <nav id="navList" class="mt-4 flex md:flex-col gap-1 overflow-x-auto pb-1"></nav>
+      </div>
+
+      <div class="hidden md:block space-y-2 border-t border-slate-100 pt-3">
+        <div class="flex items-center justify-between text-xs text-slate-500 px-1">
+          <span>ปีที่ดู</span>
+          <select id="yearSelect" class="border border-slate-200 rounded-lg px-2 py-1 bg-slate-50 text-slate-800 font-medium"></select>
+        </div>
+        <button id="btnSettingsDesktop" class="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-medium">
+          <span>⚙️</span><span>ตั้งค่า & บัญชี</span>
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main -->
+    <main class="flex-1 p-4 md:p-7 max-w-6xl w-full mx-auto space-y-6">
+      <header class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 id="pageTitle" class="text-2xl font-bold text-slate-900">ภาพรวมปี</h1>
+          <p id="pageSubtitle" class="text-sm text-slate-500">ติดตามความสำเร็จ รายวัน–รายปี และซิงก์ข้อมูลข้ามเครื่อง</p>
+        </div>
+        <div class="flex items-center gap-2">
+          <button id="btnOpenCheckin" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold shadow-sm">+ ลงข้อมูล</button>
+          <button id="btnOpenPlan" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold shadow-sm">+ มาร์คแผน</button>
+        </div>
+      </header>
+      <section id="contentArea" class="space-y-6"></section>
+    </main>
+  </div>
+
+  <!-- Modal: Check-in -->
+  <dialog id="checkinModal" class="rounded-2xl p-0 w-full max-w-md backdrop:bg-slate-900/30 border border-slate-200 shadow-xl">
+    <form id="checkinForm" method="dialog" class="p-5 space-y-4 bg-white">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg">ลงข้อมูลตามรอบ</h3>
+        <button type="button" onclick="checkinModal.close()" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <label class="block text-sm">
+        <span class="text-slate-600">หมวดหมู่</span>
+        <select name="categoryId" id="checkinCategorySelect" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2"></select>
+      </label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block text-sm">
+          <span class="text-slate-600">คะแนน (1–10)</span>
+          <input type="number" name="score" min="1" max="10" value="8" required class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2" />
+        </label>
+        <label class="block text-sm">
+          <span class="text-slate-600">% ตามเป้า</span>
+          <input type="number" name="progressPct" min="0" max="100" value="80" required class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2" />
+        </label>
+      </div>
+      <label class="block text-sm">
+        <span class="text-slate-600">วันที่ (Asia/Bangkok)</span>
+        <input type="date" name="localDate" id="checkinDate" required class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2" />
+      </label>
+      <label class="block text-sm">
+        <span class="text-slate-600">บันทึกย่อ</span>
+        <textarea name="note" rows="2" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2"></textarea>
+      </label>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="checkinModal.close()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm">ยกเลิก</button>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-semibold">บันทึก</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Modal: Plan Event -->
+  <dialog id="planModal" class="rounded-2xl p-0 w-full max-w-md backdrop:bg-slate-900/30 border border-slate-200 shadow-xl">
+    <form id="planForm" method="dialog" class="p-5 space-y-4 bg-white">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-lg">มาร์คแผนในปฏิทิน</h3>
+        <button type="button" onclick="planModal.close()" class="text-slate-400 hover:text-slate-700">✕</button>
+      </div>
+      <label class="block text-sm">
+        <span class="text-slate-600">ชื่อแผน</span>
+        <input type="text" name="title" required class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2" />
+      </label>
+      <div class="grid grid-cols-2 gap-3">
+        <label class="block text-sm">
+          <span class="text-slate-600">หมวด</span>
+          <select name="categorySlug" class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2">
+            <option value="finance">การเงิน</option>
+            <option value="health">สุขภาพ</option>
+            <option value="growth">พัฒนาตัวเอง</option>
+            <option value="work">การงาน</option>
+            <option value="horizons">เป้าหมายอนาคต</option>
+          </select>
+        </label>
+        <label class="block text-sm">
+          <span class="text-slate-600">วันที่</span>
+          <input type="date" name="localDate" id="planDate" required class="mt-1 w-full border border-slate-200 rounded-xl px-3 py-2" />
+        </label>
+      </div>
+      <div class="flex justify-end gap-2 pt-2">
+        <button type="button" onclick="planModal.close()" class="px-4 py-2 rounded-xl bg-slate-100 text-slate-700 text-sm">ยกเลิก</button>
+        <button type="submit" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold">บันทึกแผน</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script>
+    const BKK_TZ = "Asia/Bangkok";
+    const DB_NAME = "life_tracker_cloud_v1";
+    const DB_VERSION = 1;
+
+    const DEFAULT_CATEGORIES = [
+      { id: "cat_fin_save", slug: "finance", subSlug: "savings", name: "การเงิน · เงินออม", cadenceType: "weekly", cadenceDay: 0 },
+      { id: "cat_fin_inv", slug: "finance", subSlug: "investments", name: "การเงิน · เงินลงทุน", cadenceType: "weekly", cadenceDay: 0 },
+      { id: "cat_fin_emer", slug: "finance", subSlug: "emergency", name: "การเงิน · สำรองฉุกเฉิน", cadenceType: "monthly", cadenceDay: 1 },
+      { id: "cat_hp_phys", slug: "health", subSlug: "physical", name: "สุขภาพ · สุขภาพกาย", cadenceType: "daily", cadenceDay: 0 },
+      { id: "cat_hp_ment", slug: "health", subSlug: "mental", name: "สุขภาพ · สุขภาพจิตใจ", cadenceType: "daily", cadenceDay: 0 },
+      { id: "cat_growth", slug: "growth", subSlug: null, name: "การพัฒนาตัวเอง", cadenceType: "daily", cadenceDay: 0 },
+      { id: "cat_work", slug: "work", subSlug: null, name: "การงาน", cadenceType: "weekly", cadenceDay: 5 },
+      { id: "cat_horizons", slug: "horizons", subSlug: null, name: "เป้าหมายในอนาคต", cadenceType: "monthly", cadenceDay: 1 }
+    ];
+
+    const NAV_ITEMS = [
+      { id: "overview", label: "ภาพรวม" },
+      { id: "calendar", label: "ปฏิทินแผน" },
+      { id: "finance", label: "การเงิน" },
+      { id: "health", label: "สุขภาพ" },
+      { id: "growth", label: "พัฒนาตัวเอง" },
+      { id: "work", label: "การงาน" },
+      { id: "horizons", label: "เป้าหมายอนาคต" }
+    ];
+
+    function bkkDateStr(d = new Date()) { return new Intl.DateTimeFormat("en-CA", { timeZone: BKK_TZ }).format(d); }
+    function yearKeyFromDate(ds) { return ds.slice(0, 4); }
+    function periodKeyFromDate(ds) { return ds.slice(0, 7); }
+    function toMinor(n) { return Math.round(Number(n || 0) * 100); }
+    function fromMinor(m) { return (Number(m || 0) / 100).toLocaleString("th-TH", { minimumFractionDigits: 2, maximumFractionDigits: 2 }); }
+
+    function openDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          for (const store of ["categories", "checkins", "plan_events", "savings_entries", "slip_attachments", "positions", "price_snapshots", "future_goals", "settings"]) {
+            if (!db.objectStoreNames.contains(store)) db.createObjectStore(store, { keyPath: "id" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error);
+      });
+    }
+    async function txOp(store, mode = "readonly", fn = null) {
+      const db = await openDB();
+      return new Promise((resolve, reject) => {
+        const t = db.transaction(store, mode);
+        const s = t.objectStore(store);
+        const res = fn ? fn(s) : s.getAll();
+        res.onsuccess = () => resolve(res.result);
+        res.onerror = () => reject(res.error);
+      });
+    }
+    const putItem = (store, item) => txOp(store, "readwrite", (s) => s.put(item));
+    const getItem = (store, id) => txOp(store, "readonly", (s) => s.get(id));
+
+    const state = {
+      page: "overview",
+      year: yearKeyFromDate(bkkDateStr()),
+      calMonth: bkkDateStr().slice(0, 7),
+      categories: [], checkins: [], plans: [], savings: [], positions: [], snapshots: [], goals: [],
+      config: { supabaseUrl: "", supabaseAnonKey: "", proxyUrl: "", proxyKey: "", usdThb: 34.0 },
+      sb: null,
+      user: null
+    };
+
+    function initSupabase() {
+      if (state.config.supabaseUrl && state.config.supabaseAnonKey && window.supabase) {
+        state.sb = window.supabase.createClient(state.config.supabaseUrl, state.config.supabaseAnonKey);
+      } else {
+        state.sb = null;
+        state.user = null;
+      }
+    }
+
+    async function refreshUser() {
+      if (!state.sb) { updateSyncBadge(); return; }
+      const { data } = await state.sb.auth.getUser();
+      state.user = data?.user || null;
+      updateSyncBadge();
+    }
+
+    function updateSyncBadge() {
+      const el = document.getElementById("syncBadge");
+      if (state.user) {
+        el.textContent = `Cloud: ${state.user.email}`;
+        el.className = "text-[11px] text-emerald-600 font-medium truncate max-w-[140px]";
+      } else if (state.sb) {
+        el.textContent = "Cloud พร้อม (ยังไม่ล็อกอิน)";
+        el.className = "text-[11px] text-amber-600";
+      } else {
+        el.textContent = "Local Mode";
+        el.className = "text-[11px] text-slate-500";
+      }
+    }
+
+    async function pushCloud() {
+      if (!state.sb || !state.user) return alert("กรุณาตั้งค่า Supabase และล็อกอินในเมนูเฟือง ⚙️ ก่อนครับ");
+      const uid = state.user.id;
+      const up = async (table, rows) => {
+        if (!rows.length) return;
+        const { error } = await state.sb.from(table).upsert(rows);
+        if (error) throw error;
+      };
+      await up("categories", state.categories.map(c => ({ id: c.id, user_id: uid, slug: c.slug, sub_slug: c.subSlug, name: c.name, cadence_type: c.cadenceType, cadence_day: c.cadenceDay || 0 })));
+      await up("checkins", state.checkins.map(c => ({ id: c.id, user_id: uid, category_id: c.categoryId, score: c.score, progress_pct: c.progressPct, note: c.note, local_date: c.localDate, year_key: c.yearKey, period_key: c.periodKey, utc_timestamp: c.utcTimestamp })));
+      await up("plan_events", state.plans.map(p => ({ id: p.id, user_id: uid, title: p.title, category_slug: p.categorySlug, local_date: p.localDate, completion_pct: p.completionPct || 0, year_key: p.yearKey, period_key: p.periodKey, utc_timestamp: p.utcTimestamp })));
+      await up("savings_entries", state.savings.map(s => ({ id: s.id, user_id: uid, bucket: s.bucket, amount_minor: s.amountMinor, note: s.note, slip_path: s.slipPath || null, year_key: s.yearKey, period_key: s.periodKey, utc_timestamp: s.utcTimestamp })));
+      await up("positions", state.positions.map(p => ({ id: p.id, user_id: uid, asset_class: p.assetClass, symbol: p.symbol, qty: p.qty, cost_minor: p.costMinor, last_price: p.lastPrice || 0, currency: p.currency || "USD", fx_to_thb: p.fxToThb || state.config.usdThb })));
+      await up("future_goals", state.goals.map(g => ({ id: g.id, user_id: uid, title: g.title, horizon_type: g.horizonType, target_year: g.targetYear, progress_pct: g.progressPct || 0, note: g.note || "" })));
+      alert("ดันข้อมูลขึ้น Cloud เรียบร้อยครับ");
+    }
+
+    async function pullCloud() {
+      if (!state.sb || !state.user) return alert("กรุณาตั้งค่า Supabase และล็อกอินในเมนูเฟือง ⚙️ ก่อนครับ");
+      const fetchTable = async (t) => { const { data, error } = await state.sb.from(t).select("*"); if (error) throw error; return data || []; };
+      const [cats, chks, plns, savs, poss, gls] = await Promise.all([
+        fetchTable("categories"), fetchTable("checkins"), fetchTable("plan_events"),
+        fetchTable("savings_entries"), fetchTable("positions"), fetchTable("future_goals")
+      ]);
+      for (const c of cats) await putItem("categories", { id: c.id, slug: c.slug, subSlug: c.sub_slug, name: c.name, cadenceType: c.cadence_type, cadenceDay: c.cadence_day });
+      for (const c of chks) await putItem("checkins", { id: c.id, categoryId: c.category_id, score: c.score, progressPct: c.progress_pct, note: c.note, localDate: c.local_date, yearKey: c.year_key, periodKey: c.period_key, utcTimestamp: c.utc_timestamp });
+      for (const p of plns) await putItem("plan_events", { id: p.id, title: p.title, categorySlug: p.category_slug, localDate: p.local_date, completionPct: p.completion_pct, yearKey: p.year_key, periodKey: p.period_key, utcTimestamp: p.utc_timestamp });
+      for (const s of savs) await putItem("savings_entries", { id: s.id, bucket: s.bucket, amountMinor: Number(s.amount_minor), note: s.note, slipPath: s.slip_path, yearKey: s.year_key, periodKey: s.period_key, utcTimestamp: s.utc_timestamp });
+      for (const p of poss) await putItem("positions", { id: p.id, assetClass: p.asset_class, symbol: p.symbol, qty: Number(p.qty), costMinor: Number(p.cost_minor), lastPrice: Number(p.last_price), currency: p.currency, fxToThb: Number(p.fx_to_thb) });
+      for (const g of gls) await putItem("future_goals", { id: g.id, title: g.title, horizonType: g.horizon_type, targetYear: g.target_year, progressPct: g.progress_pct, note: g.note });
+      await reloadAll();
+      alert("ดึงข้อมูลจาก Cloud ลงเครื่องเรียบร้อยครับ");
+    }
+
+    async function seedIfEmpty() {
+      const cats = await txOp("categories");
+      if (cats.length === 0) { for (const c of DEFAULT_CATEGORIES) await putItem("categories", c); }
+      const savedCfg = await getItem("settings", "app_config");
+      if (savedCfg) state.config = { ...state.config, ...savedCfg };
+      initSupabase();
+      await refreshUser();
+    }
+
+    async function reloadAll() {
+      state.categories = await txOp("categories");
+      state.checkins = await txOp("checkins");
+      state.plans = await txOp("plan_events");
+      state.savings = await txOp("savings_entries");
+      state.positions = await txOp("positions");
+      state.snapshots = await txOp("price_snapshots");
+      state.goals = await txOp("future_goals");
+      renderNav();
+      renderPage();
+    }
+
+    function renderNav() {
+      const years = Array.from(new Set([state.year, yearKeyFromDate(bkkDateStr()), "2026", "2027"])).sort().reverse();
+      const ys = document.getElementById("yearSelect");
+      ys.innerHTML = years.map(y => `<option value="${y}" ${y === state.year ? "selected" : ""}>${y}</option>`).join("");
+      ys.onchange = () => { state.year = ys.value; renderPage(); };
+
+      document.getElementById("navList").innerHTML = NAV_ITEMS.map(item => `
+        <button data-nav="${item.id}" class="px-3 py-2 rounded-xl text-sm font-medium whitespace-nowrap text-left transition ${
+          state.page === item.id ? "bg-sky-50 text-sky-700 border border-sky-200" : "text-slate-600 hover:bg-slate-50"
+        }">${item.label}</button>
+      `).join("");
+      document.querySelectorAll("[data-nav]").forEach(btn => {
+        btn.onclick = () => { state.page = btn.dataset.nav; renderNav(); renderPage(); };
+      });
+
+      document.getElementById("checkinCategorySelect").innerHTML =
+        state.categories.map(c => `<option value="${c.id}">${c.name} (${c.cadenceType})</option>`).join("");
+    }
+
+    function svgLineChart(points, label, color = "#0284C7") {
+      if (!points.length) return `<div class="h-44 flex items-center justify-center text-sm text-slate-400 bg-slate-50 rounded-xl">ยังไม่มีข้อมูล ${label} ในปีนี้</div>`;
+      const w = 640, h = 180, pad = 28;
+      const max = Math.max(10, ...points.map(p => p.value));
+      const min = Math.min(0, ...points.map(p => p.value));
+      const coords = points.map((p, i) => {
+        const x = pad + (i / Math.max(1, points.length - 1)) * (w - pad * 2);
+        const y = h - pad - ((p.value - min) / Math.max(1, max - min)) * (h - pad * 2);
+        return `${x.toFixed(1)},${y.toFixed(1)}`;
+      }).join(" ");
+      return `<svg viewBox="0 0 ${w} ${h}" class="w-full h-44 bg-slate-50/70 rounded-xl border border-slate-100">
+        <polyline fill="none" stroke="${color}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${coords}" />
+        ${points.map((p, i) => {
+          const x = pad + (i / Math.max(1, points.length - 1)) * (w - pad * 2);
+          const y = h - pad - ((p.value - min) / Math.max(1, max - min)) * (h - pad * 2);
+          return `<circle cx="${x}" cy="${y}" r="4" fill="${color}"><title>${p.label}: ${p.value}</title></circle>`;
+        }).join("")}
+      </svg>`;
+    }
+
+    function calcPlanRate() {
+      const yp = state.plans.filter(p => p.yearKey === state.year);
+      if (!yp.length) return { rate: 0, done: 0, total: 0 };
+      const sum = yp.reduce((a, b) => a + Number(b.completionPct || 0), 0);
+      return { rate: Math.round(sum / yp.length), done: yp.filter(p => Number(p.completionPct) >= 100).length, total: yp.length };
+    }
+
+    function renderPage() {
+      const el = document.getElementById("contentArea");
+      const title = document.getElementById("pageTitle");
+      const sub = document.getElementById("pageSubtitle");
+      const yearCheckins = state.checkins.filter(c => c.yearKey === state.year);
+      const planStat = calcPlanRate();
+
+      if (state.page === "settings") {
+        title.textContent = "⚙️ ตั้งค่า & บัญชีผู้ใช้";
+        sub.textContent = "เชื่อมต่อ Supabase ข้ามเครื่อง ตั้งค่า Price Proxy รอบการลงข้อมูล และสำรองไฟล์";
+        el.innerHTML = `
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+            <h2 class="font-bold text-slate-900">1. บัญชีผู้ใช้ & Cloud Sync (Supabase)</h2>
+            <div class="grid md:grid-cols-2 gap-3">
+              <input id="cfgSbUrl" value="${state.config.supabaseUrl}" placeholder="Supabase Project URL" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+              <input id="cfgSbKey" value="${state.config.supabaseAnonKey}" placeholder="Supabase anon public key" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button id="btnSaveConfig" class="px-4 py-2 rounded-xl bg-slate-900 text-white text-sm font-semibold">บันทึกการตั้งค่า</button>
+              <button id="btnPushCloud" class="px-4 py-2 rounded-xl bg-sky-600 text-white text-sm font-semibold">↑ ดันขึ้น Cloud</button>
+              <button id="btnPullCloud" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-sm font-semibold">↓ ดึงจาก Cloud</button>
+            </div>
+            <div class="border-t border-slate-100 pt-4">
+              ${state.user ? `
+                <div class="flex items-center justify-between text-sm">
+                  <span>เข้าสู่ระบบด้วย: <b>${state.user.email}</b></span>
+                  <button id="btnLogout" class="px-3 py-1.5 rounded-lg bg-rose-50 text-rose-700 font-medium">ออกจากระบบ</button>
+                </div>
+              ` : `
+                <form id="authForm" class="grid md:grid-cols-4 gap-2">
+                  <input name="email" type="email" required placeholder="อีเมล" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+                  <input name="password" type="password" required minlength="6" placeholder="รหัสผ่าน (6 ตัวขึ้นไป)" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+                  <button type="submit" data-mode="login" class="rounded-xl bg-sky-600 text-white text-sm font-semibold py-2">เข้าสู่ระบบ</button>
+                  <button type="submit" data-mode="signup" class="rounded-xl bg-emerald-600 text-white text-sm font-semibold py-2">สมัครสมาชิก</button>
+                </form>
+              `}
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+            <h2 class="font-bold text-slate-900">2. ตั้งค่า Price Proxy (ราคาหุ้น US / ไทย / ทอง / คริปโต)</h2>
+            <div class="grid md:grid-cols-3 gap-3">
+              <input id="cfgProxyUrl" value="${state.config.proxyUrl}" placeholder="https://your-worker.workers.dev" class="border border-slate-200 rounded-xl px-3 py-2 text-sm md:col-span-2" />
+              <input id="cfgProxyKey" value="${state.config.proxyKey}" placeholder="X-Proxy-Key (ถ้ามี)" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+            <h2 class="font-bold text-slate-900">3. รอบการลงข้อมูลแต่ละหมวด</h2>
+            <div class="grid md:grid-cols-2 gap-3">
+              ${state.categories.map(c => `
+                <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-100 text-sm">
+                  <span>${c.name}</span>
+                  <select data-cadence="${c.id}" class="border border-slate-200 rounded-lg px-2 py-1 bg-white text-xs">
+                    <option value="daily" ${c.cadenceType === "daily" ? "selected" : ""}>ทุกวัน</option>
+                    <option value="weekly" ${c.cadenceType === "weekly" ? "selected" : ""}>ทุกสัปดาห์</option>
+                    <option value="monthly" ${c.cadenceType === "monthly" ? "selected" : ""}>ทุกเดือน</option>
+                  </select>
+                </div>
+              `).join("")}
+            </div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+            <h2 class="font-bold text-slate-900">4. สำรองและนำเข้าข้อมูล (Offline Backup)</h2>
+            <div class="flex flex-wrap gap-2">
+              <button id="btnExportJson" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-medium">Export JSON</button>
+              <button id="btnExportCsv" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-sm font-medium">Export CSV (Check-ins)</button>
+              <label class="px-4 py-2 rounded-xl bg-sky-50 hover:bg-sky-100 text-sky-700 text-sm font-medium cursor-pointer">
+                Import JSON<input id="fileImportJson" type="file" accept="application/json" class="hidden" />
+              </label>
+            </div>
+          </div>
+        `;
+
+        document.getElementById("btnSaveConfig").onclick = async () => {
+          state.config.supabaseUrl = document.getElementById("cfgSbUrl").value.trim().replace(/\/+$/, "");
+          state.config.supabaseAnonKey = document.getElementById("cfgSbKey").value.trim();
+          state.config.proxyUrl = document.getElementById("cfgProxyUrl").value.trim().replace(/\/+$/, "");
+          state.config.proxyKey = document.getElementById("cfgProxyKey").value.trim();
+          await putItem("settings", { id: "app_config", ...state.config });
+          initSupabase();
+          await refreshUser();
+          alert("บันทึกการตั้งค่าแล้วครับ");
+        };
+        document.getElementById("btnPushCloud").onclick = () => pushCloud().catch(e => alert(e.message));
+        document.getElementById("btnPullCloud").onclick = () => pullCloud().catch(e => alert(e.message));
+        const btnOut = document.getElementById("btnLogout");
+        if (btnOut) btnOut.onclick = async () => { await state.sb.auth.signOut(); await refreshUser(); renderPage(); };
+        const authForm = document.getElementById("authForm");
+        if (authForm) {
+          authForm.onsubmit = async (e) => {
+            e.preventDefault();
+            if (!state.sb) return alert("กรอก Supabase URL & anon key แล้วกดบันทึกการตั้งค่าก่อนครับ");
+            const f = new FormData(authForm);
+            const mode = e.submitter?.dataset?.mode || "login";
+            const creds = { email: String(f.get("email")), password: String(f.get("password")) };
+            const res = mode === "signup" ? await state.sb.auth.signUp(creds) : await state.sb.auth.signInWithPassword(creds);
+            if (res.error) return alert(res.error.message);
+            await refreshUser();
+            alert(mode === "signup" ? "สมัครสำเร็จ! ตรวจสอบอีเมลเพื่อยืนยัน (ถ้าเปิดไว้)" : "เข้าสู่ระบบสำเร็จ!");
+            renderPage();
+          };
+        }
+        document.querySelectorAll("[data-cadence]").forEach(sel => {
+          sel.onchange = async () => {
+            const cat = state.categories.find(x => x.id === sel.dataset.cadence);
+            if (!cat) return;
+            cat.cadenceType = sel.value;
+            await putItem("categories", cat);
+            await reloadAll();
+          };
+        });
+        document.getElementById("btnExportJson").onclick = exportJson;
+        document.getElementById("btnExportCsv").onclick = exportCsv;
+        document.getElementById("fileImportJson").onchange = importJson;
+        return;
+      }
+
+      if (state.page === "overview") {
+        title.textContent = `ภาพรวมปี ${state.year}`;
+        sub.textContent = "สรุปเปอร์เซ็นต์แผนที่ทำสำเร็จ กราฟรายปี และยอดเงินสำคัญ";
+        const avgScore = yearCheckins.length ? (yearCheckins.reduce((a, b) => a + Number(b.score), 0) / yearCheckins.length).toFixed(1) : "-";
+        const totalSav = state.savings.filter(s => s.yearKey === state.year && s.bucket === "savings").reduce((a, b) => a + Number(b.amountMinor), 0);
+        const totalEm = state.savings.filter(s => s.yearKey === state.year && s.bucket === "emergency").reduce((a, b) => a + Number(b.amountMinor), 0);
+        const mentalPts = Array.from({ length: 12 }, (_, m) => {
+          const pk = `${state.year}-${String(m + 1).padStart(2, "0")}`;
+          const list = yearCheckins.filter(c => c.periodKey === pk && c.categoryId === "cat_hp_ment");
+          return list.length ? { label: pk, value: Number((list.reduce((a, b) => a + Number(b.score), 0) / list.length).toFixed(1)) } : null;
+        }).filter(Boolean);
+
+        el.innerHTML = `
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-4 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500">ความสำเร็จแผนทั้งปี</div><div class="text-2xl font-bold text-emerald-600 mt-1">${planStat.rate}%</div><div class="text-xs text-slate-400 mt-1">${planStat.done}/${planStat.total} แผน</div></div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500">คะแนนเช็กอินเฉลี่ย</div><div class="text-2xl font-bold text-sky-600 mt-1">${avgScore} / 10</div><div class="text-xs text-slate-400 mt-1">${yearCheckins.length} รายการ</div></div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500">เงินออม (THB)</div><div class="text-2xl font-bold text-slate-900 mt-1">฿${fromMinor(totalSav)}</div></div>
+            <div class="bg-white p-4 rounded-2xl border border-slate-200"><div class="text-xs text-slate-500">สำรองฉุกเฉิน (THB)</div><div class="text-2xl font-bold text-amber-600 mt-1">฿${fromMinor(totalEm)}</div></div>
+          </div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3">
+            <h2 class="font-bold text-slate-900">รายงานสุขภาพจิตใจรายปี (เฉลี่ยรายเดือน)</h2>
+            ${svgLineChart(mentalPts, "สุขภาพจิตใจ", "#10B981")}
+          </div>
+        `;
+      } else if (state.page === "calendar") {
+        title.textContent = "ปฏิทินมาร์คแผนและเช็คผล";
+        sub.textContent = "ปรับสไลเดอร์เพื่อบันทึก % ความสำเร็จของแต่ละแผน";
+        const [y, m] = state.calMonth.split("-").map(Number);
+        const days = new Date(y, m, 0).getDate();
+        const first = new Date(y, m - 1, 1).getDay();
+        const cells = [];
+        for (let i = 0; i < first; i++) cells.push(`<div class="h-24 bg-slate-50/50 rounded-xl"></div>`);
+        for (let d = 1; d <= days; d++) {
+          const ds = `${state.calMonth}-${String(d).padStart(2, "0")}`;
+          const dp = state.plans.filter(p => p.localDate === ds);
+          cells.push(`<div class="min-h-24 bg-white border border-slate-200 rounded-xl p-2 flex flex-col gap-1">
+            <div class="text-xs font-semibold text-slate-500">${d}</div>
+            ${dp.map(p => `<div class="text-[11px] bg-sky-50 border border-sky-200 rounded-lg px-1.5 py-1 space-y-1">
+              <div class="font-medium truncate">${p.title}</div>
+              <input type="range" min="0" max="100" step="10" value="${p.completionPct || 0}" data-plan-pct="${p.id}" class="w-full h-1 accent-emerald-600" />
+              <div class="text-[10px] text-emerald-700 font-semibold">${p.completionPct || 0}%</div>
+            </div>`).join("")}
+          </div>`);
+        }
+        el.innerHTML = `<div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+          <div class="flex items-center justify-between"><div class="font-bold">สำเร็จรวมปี ${state.year}: <span class="text-emerald-600">${planStat.rate}%</span></div>
+          <input type="month" id="calMonthInput" value="${state.calMonth}" class="border border-slate-200 rounded-xl px-3 py-1.5 text-sm" /></div>
+          <div class="grid grid-cols-7 gap-2 text-center text-xs font-semibold text-slate-400"><div>อา</div><div>จ</div><div>อ</div><div>พ</div><div>พฤ</div><div>ศ</div><div>ส</div></div>
+          <div class="grid grid-cols-7 gap-2">${cells.join("")}</div>
+        </div>`;
+        document.getElementById("calMonthInput").onchange = (e) => { state.calMonth = e.target.value; renderPage(); };
+        document.querySelectorAll("[data-plan-pct]").forEach(inp => {
+          inp.onchange = async () => {
+            const p = state.plans.find(x => x.id === inp.dataset.planPct);
+            if (!p) return; p.completionPct = Number(inp.value); await putItem("plan_events", p); await reloadAll();
+          };
+        });
+      } else if (state.page === "finance") {
+        title.textContent = "การเงิน — ออม · ลงทุน · สำรองฉุกเฉิน";
+        sub.textContent = `FX ล่าสุด: 1 USD ≈ ${state.config.usdThb.toFixed(2)} THB`;
+        el.innerHTML = `
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+            <div class="flex items-center justify-between flex-wrap gap-2">
+              <h2 class="font-bold text-slate-900">พอร์ตการลงทุน (US / หุ้นไทย / ทอง / คริปโต)</h2>
+              <button id="btnSyncPrices" class="px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-sm font-semibold">Sync ราคาล่าสุด</button>
+            </div>
+            <form id="posForm" class="grid md:grid-cols-6 gap-2">
+              <select name="assetClass" class="border border-slate-200 rounded-xl px-3 py-2 text-sm">
+                <option value="us_stock">หุ้น US</option><option value="th_stock">หุ้นไทย (.BK)</option>
+                <option value="gold">ทองคำ</option><option value="crypto">คริปโต</option>
+              </select>
+              <input name="symbol" required placeholder="VOO, PTT.BK, GC=F, bitcoin" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+              <input name="qty" type="number" step="any" required placeholder="จำนวนหน่วย" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+              <input name="costThb" type="number" step="any" required placeholder="ต้นทุนรวม (THB)" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+              <input name="manualPrice" type="number" step="any" placeholder="ราคากรอกเอง" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+              <button class="rounded-xl bg-slate-900 text-white text-sm font-semibold">+ เพิ่ม</button>
+            </form>
+            <div class="overflow-x-auto"><table class="w-full text-sm text-left">
+              <thead class="text-xs text-slate-500 border-b border-slate-200"><tr><th class="py-2">หมวด</th><th>สัญลักษณ์</th><th>หน่วย</th><th>ต้นทุน</th><th>ราคาล่าสุด</th><th>มูลค่า (THB)</th><th>P/L</th></tr></thead>
+              <tbody class="divide-y divide-slate-100">
+                ${state.positions.map(p => {
+                  const price = Number(p.lastPrice || 0);
+                  const fx = p.currency === "THB" ? 1 : Number(p.fxToThb || state.config.usdThb);
+                  const valMinor = toMinor(Number(p.qty) * price * fx);
+                  const pnl = valMinor - Number(p.costMinor || 0);
+                  return `<tr><td class="py-2.5">${p.assetClass}</td><td class="font-semibold">${p.symbol}</td><td>${p.qty}</td><td>฿${fromMinor(p.costMinor)}</td><td>${price ? `${price.toLocaleString()} ${p.currency}` : "-"}</td><td class="font-semibold">฿${fromMinor(valMinor)}</td><td class="${pnl >= 0 ? "text-emerald-600" : "text-rose-600"} font-semibold">${pnl >= 0 ? "+" : ""}฿${fromMinor(pnl)}</td></tr>`;
+                }).join("")}
+              </tbody>
+            </table></div>
+          </div>
+
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+            <h2 class="font-bold text-slate-900">เงินออม & สำรองฉุกเฉิน (แนบสลิปหรือพิมพ์)</h2>
+            <form id="savingsForm" class="grid md:grid-cols-5 gap-2">
+              <select name="bucket" class="border border-slate-200 rounded-xl px-3 py-2 text-sm"><option value="savings">เงินออม</option><option value="emergency">สำรองฉุกเฉิน</option></select>
+              <input name="amount" type="number" step="0.01" required placeholder="จำนวนเงิน (บาท)" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+              <input name="note" placeholder="โน้ต" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" />
+              <input name="slip" type="file" accept="image/*" class="border border-slate-200 rounded-xl px-2 py-1.5 text-xs" />
+              <button class="rounded-xl bg-emerald-600 text-white text-sm font-semibold">+ บันทึก</button>
+            </form>
+            <div class="space-y-2">
+              ${state.savings.slice().reverse().map(s => `<div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 text-sm">
+                <div><span class="font-semibold ${s.bucket === "emergency" ? "text-amber-700" : "text-emerald-700"}">${s.bucket === "emergency" ? "สำรองฉุกเฉิน" : "เงินออม"}</span><span class="text-slate-600 ml-2">${s.note || ""}</span>${(s.slipId || s.slipPath) ? `<span class="ml-2 text-xs text-sky-700 bg-sky-50 px-2 py-0.5 rounded-full">มีสลิป</span>` : ""}</div>
+                <div class="font-bold">฿${fromMinor(s.amountMinor)}</div>
+              </div>`).join("")}
+            </div>
+          </div>
+        `;
+        document.getElementById("btnSyncPrices").onclick = async () => {
+          if (!state.config.proxyUrl || !state.positions.length) return alert("ไปตั้งค่า Proxy URL ในปุ่มเฟือง ⚙️ และเพิ่มสินทรัพย์ก่อนครับ");
+          const items = state.positions.map(p => `${p.assetClass}:${p.symbol}`).join(",");
+          const res = await fetch(`${state.config.proxyUrl}/api/quotes?items=${encodeURIComponent(items)}`, {
+            headers: state.config.proxyKey ? { "X-Proxy-Key": state.config.proxyKey } : {}
+          });
+          if (!res.ok) return alert("Sync ราคาล้มเหลว: " + res.status);
+          const data = await res.json();
+          state.config.usdThb = Number(data.usdThb || state.config.usdThb);
+          await putItem("settings", { id: "app_config", ...state.config });
+          const ds = bkkDateStr();
+          for (const p of state.positions) {
+            const q = data.quotes?.[`${p.assetClass}:${p.symbol}`];
+            if (!q) continue;
+            p.lastPrice = q.price; p.currency = q.currency; p.fxToThb = q.currency === "THB" ? 1 : state.config.usdThb;
+            await putItem("positions", p);
+            await putItem("price_snapshots", { id: "snap_" + crypto.randomUUID(), symbol: p.symbol, assetClass: p.assetClass, priceMinor: toMinor(q.price), currency: q.currency, fxToThbMicro: Math.round(p.fxToThb * 1e6), source: q.source || "proxy", fetchedUtc: new Date().toISOString(), yearKey: yearKeyFromDate(ds), periodKey: periodKeyFromDate(ds) });
+          }
+          await reloadAll();
+        };
+        document.getElementById("posForm").onsubmit = async (e) => {
+          e.preventDefault();
+          const f = new FormData(e.target);
+          const ac = f.get("assetClass");
+          const manual = Number(f.get("manualPrice") || 0);
+          await putItem("positions", { id: "pos_" + crypto.randomUUID(), assetClass: ac, symbol: String(f.get("symbol")).trim(), qty: Number(f.get("qty")), costMinor: toMinor(f.get("costThb")), lastPrice: manual > 0 ? manual : 0, currency: ac === "th_stock" ? "THB" : "USD", fxToThb: state.config.usdThb });
+          await reloadAll();
+        };
+        document.getElementById("savingsForm").onsubmit = async (e) => {
+          e.preventDefault();
+          const f = new FormData(e.target);
+          const file = f.get("slip");
+          const ds = bkkDateStr();
+          const id = "sav_" + crypto.randomUUID();
+          let slipId = null, slipPath = null;
+          if (file && file.size > 0) {
+            if (state.sb && state.user) {
+              slipPath = `${state.user.id}/${yearKeyFromDate(ds)}/${id}_${file.name}`;
+              await state.sb.storage.from("slips").upload(slipPath, file, { upsert: true });
+            } else {
+              slipId = "slip_" + crypto.randomUUID();
+              await putItem("slip_attachments", { id: slipId, mimeType: file.type, byteSize: file.size, blob: file, createdUtc: new Date().toISOString() });
+            }
+          }
+          await putItem("savings_entries", { id, bucket: f.get("bucket"), amountMinor: toMinor(f.get("amount")), note: String(f.get("note") || ""), slipId, slipPath, utcTimestamp: new Date().toISOString(), yearKey: yearKeyFromDate(ds), periodKey: periodKeyFromDate(ds) });
+          await reloadAll();
+        };
+      } else if (state.page === "horizons") {
+        title.textContent = "เป้าหมายในอนาคต";
+        sub.textContent = "ตั้งเป้าหมายหลักเดือนข้างหน้า 1 ปี หรือ 5–10 ปีข้างหน้า";
+        el.innerHTML = `
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-4">
+            <form id="goalForm" class="grid md:grid-cols-5 gap-2">
+              <input name="title" required placeholder="ชื่อเป้าหมาย" class="border border-slate-200 rounded-xl px-3 py-2 text-sm md:col-span-2" />
+              <select name="horizonType" class="border border-slate-200 rounded-xl px-3 py-2 text-sm">
+                <option value="month">หลักเดือน</option><option value="1y">1 ปี</option>
+                <option value="5y">5 ปี</option><option value="10y">10 ปี</option>
+              </select>
+              <input name="targetYear" value="${Number(state.year) + 5}" class="border border-slate-200 rounded-xl px-3 py-2 text-sm" placeholder="ปีเป้าหมาย" />
+              <button class="rounded-xl bg-sky-600 text-white text-sm font-semibold">+ เพิ่มเป้า</button>
+            </form>
+            <div class="space-y-2">
+              ${state.goals.map(g => `<div class="p-3 rounded-xl bg-slate-50 border border-slate-100 flex flex-wrap items-center justify-between gap-2 text-sm">
+                <div><span class="px-2 py-0.5 rounded-full bg-sky-100 text-sky-800 text-xs font-medium">${g.horizonType} · ${g.targetYear}</span> <span class="font-semibold ml-1">${g.title}</span></div>
+                <div class="flex items-center gap-2"><input type="range" min="0" max="100" step="5" value="${g.progressPct || 0}" data-goal-pct="${g.id}" class="w-28 accent-emerald-600" /><span class="font-bold text-emerald-700 w-10 text-right">${g.progressPct || 0}%</span></div>
+              </div>`).join("")}
+            </div>
+          </div>
+        `;
+        document.getElementById("goalForm").onsubmit = async (e) => {
+          e.preventDefault();
+          const f = new FormData(e.target);
+          await putItem("future_goals", { id: "gol_" + crypto.randomUUID(), title: String(f.get("title")), horizonType: String(f.get("horizonType")), targetYear: String(f.get("targetYear")), progressPct: 0 });
+          await reloadAll();
+        };
+        document.querySelectorAll("[data-goal-pct]").forEach(inp => {
+          inp.onchange = async () => { const g = state.goals.find(x => x.id === inp.dataset.goalPct); if (!g) return; g.progressPct = Number(inp.value); await putItem("future_goals", g); await reloadAll(); };
+        });
+      } else {
+        const map = {
+          health: ["สุขภาพ", "กายและใจ + กราฟความเคลื่อนไหวรายปี", c => c.slug === "health"],
+          growth: ["การพัฒนาตัวเอง", "อ่านหนังสือ พอดแคสต์ และทักษะ", c => c.slug === "growth"],
+          work: ["การงาน", "ผลลัพธ์และรอบการประเมิน", c => c.slug === "work"]
+        };
+        const [t, s, pred] = map[state.page];
+        title.textContent = t; sub.textContent = s;
+        const catIds = new Set(state.categories.filter(pred).map(c => c.id));
+        const rows = yearCheckins.filter(c => catIds.has(c.categoryId)).sort((a, b) => b.localDate.localeCompare(a.localDate));
+        el.innerHTML = `
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-3"><h2 class="font-bold">กราฟความเคลื่อนไหวปี ${state.year}</h2>${svgLineChart(rows.slice().reverse().map(r => ({ label: r.localDate, value: Number(r.score) })), t, "#0284C7")}</div>
+          <div class="bg-white p-5 rounded-2xl border border-slate-200 space-y-2"><h2 class="font-bold">ประวัติการลงข้อมูล</h2>
+            ${rows.length ? rows.map(r => `<div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 text-sm"><div><span class="font-semibold">${r.localDate}</span><span class="text-slate-600 ml-2">${r.note || "-"}</span></div><div class="font-bold text-sky-700">${r.score}/10 · ${r.progressPct}%</div></div>`).join("") : `<div class="text-sm text-slate-400">ยังไม่มีรายการในปีนี้</div>`}
+          </div>
+        `;
+      }
+    }
+
+    function openSettings() { state.page = "settings"; renderNav(); renderPage(); }
+    document.getElementById("btnSettingsDesktop").onclick = openSettings;
+    document.getElementById("btnSettingsMobile").onclick = openSettings;
+    document.getElementById("btnOpenCheckin").onclick = () => { document.getElementById("checkinDate").value = bkkDateStr(); checkinModal.showModal(); };
+    document.getElementById("btnOpenPlan").onclick = () => { document.getElementById("planDate").value = bkkDateStr(); planModal.showModal(); };
+
+    document.getElementById("checkinForm").onsubmit = async (e) => {
+      e.preventDefault(); const f = new FormData(e.target); const ds = String(f.get("localDate"));
+      await putItem("checkins", { id: "chk_" + crypto.randomUUID(), categoryId: String(f.get("categoryId")), score: Number(f.get("score")), progressPct: Number(f.get("progressPct")), note: String(f.get("note") || ""), localDate: ds, utcTimestamp: new Date().toISOString(), yearKey: yearKeyFromDate(ds), periodKey: periodKeyFromDate(ds) });
+      checkinModal.close(); await reloadAll();
+    };
+    document.getElementById("planForm").onsubmit = async (e) => {
+      e.preventDefault(); const f = new FormData(e.target); const ds = String(f.get("localDate"));
+      await putItem("plan_events", { id: "pln_" + crypto.randomUUID(), title: String(f.get("title")), categorySlug: String(f.get("categorySlug")), localDate: ds, completionPct: 0, utcTimestamp: new Date().toISOString(), yearKey: yearKeyFromDate(ds), periodKey: periodKeyFromDate(ds) });
+      planModal.close(); await reloadAll();
+    };
+
+    function dl(name, content, mime) {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+      a.download = name; a.click(); URL.revokeObjectURL(a.href);
+    }
+    async function exportJson() {
+      const payload = { schemaVersion: 1, exportedAt: new Date().toISOString(), categories: await txOp("categories"), checkins: await txOp("checkins"), plan_events: await txOp("plan_events"), savings_entries: await txOp("savings_entries"), positions: await txOp("positions"), price_snapshots: await txOp("price_snapshots"), future_goals: await txOp("future_goals") };
+      dl(`life-tracker-${state.year}.json`, JSON.stringify(payload, null, 2), "application/json");
+    }
+    function exportCsv() {
+      const header = "id,local_date,year_key,period_key,category_id,score,progress_pct,note";
+      const lines = state.checkins.map(c => [c.id, c.localDate, c.yearKey, c.periodKey, c.categoryId, c.score, c.progressPct, `"${String(c.note || "").replace(/"/g, '""')}"`].join(","));
+      dl(`checkins-${state.year}.csv`, [header, ...lines].join("\n"), "text/csv;charset=utf-8");
+    }
+    async function importJson(e) {
+      const file = e.target.files?.[0]; if (!file) return;
+      const data = JSON.parse(await file.text());
+      for (const s of ["categories", "checkins", "plan_events", "savings_entries", "positions", "price_snapshots", "future_goals"]) {
+        if (Array.isArray(data[s])) { for (const item of data[s]) await putItem(s, item); }
+      }
+      await reloadAll();
+    }
+
+    (async () => { await seedIfEmpty(); await reloadAll(); })();
+  </script>
+</body>
+</html>
